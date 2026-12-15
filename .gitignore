@@ -152,12 +152,22 @@ activemq-data/
 # Environments
 .env
 .envrc
-.venv
+.venv/
+.venv-workers/
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Cloudflare Workers
+.wrangler/
+python_modules/
+
+# Local secrets
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 
 # Conda environments
 conda-meta/
