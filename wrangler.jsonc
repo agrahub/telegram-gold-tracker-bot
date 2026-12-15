@@ -6,6 +6,18 @@
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["python_workers"],
   "triggers": {
-    "crons": ["*/15 * * * *"]
-  }
+    "crons": ["*/5 * * * *"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "GOLD_TRACKER_KV",
+      "id": "766773c80d7547768f472e1f11a9128d"
+    }
+  ],
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
 }
