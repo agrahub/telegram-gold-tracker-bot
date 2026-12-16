@@ -2,7 +2,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "telegram-gold-tracker-bot",
-  "main": "src/telegram_gold_tracker_bot/entry.py",
+  "main": "src/entry.py",
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["python_workers"],
   "triggers": {

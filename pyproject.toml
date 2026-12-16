@@ -1,6 +1,6 @@
 [project]
 name = "telegram-gold-tracker-bot"
-version = "0.1.0"
+version = "0.1.1"
 description = "Telegram bot for tracking gold prices in Indonesian Rupiah, with scheduled updates and personalized notifications."
 readme = "README.md"
 authors = [
@@ -39,3 +39,6 @@ addopts = [
     "--strict-markers",
     "--strict-config",
 ]
+
+[tool.ruff]
+extend-exclude = [".wrangler-bundle"]
