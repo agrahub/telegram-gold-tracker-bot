@@ -1,6 +1,5 @@
-
-from services.gold import fetch_gold_price
-from storage.prices import save_price_observation
+from ..storage.prices import save_price_observation
+from .gold import fetch_gold_price
 
 
 async def collect_gold_price(env) -> dict:
@@ -9,9 +8,7 @@ async def collect_gold_price(env) -> dict:
     as the latest observation and in price history.
     """
 
-    gold_data = await fetch_gold_price(
-        env.GOLDAPI_API_KEY
-    )
+    gold_data = await fetch_gold_price(env.GOLDAPI_API_KEY)
 
     observation = await save_price_observation(
         env.GOLD_TRACKER_KV,

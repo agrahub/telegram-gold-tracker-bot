@@ -1,16 +1,12 @@
-
-from services.gold import fetch_gold_price
-from storage.prices import get_latest_price
-from services.telegram import send_message
-from utils.formatting import format_gold_price
+from ..storage.prices import get_latest_price
+from ..utils.formatting import format_gold_price
+from .telegram import send_message
 
 
 async def send_gold_update(env, chat_id: int | str) -> dict:
     """Send the latest cached gold price to a Telegram chat."""
 
-    observation = await get_latest_price(
-        env.GOLD_TRACKER_KV
-    )
+    observation = await get_latest_price(env.GOLD_TRACKER_KV)
 
     if observation is None:
         raise RuntimeError("No cached gold price available")

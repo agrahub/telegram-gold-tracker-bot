@@ -1,8 +1,6 @@
+from datetime import datetime, timedelta, timezone
 
-from datetime import datetime, timezone, timedelta
-
-from storage.users import ALLOWED_INTERVALS
-
+from ..storage.users import ALLOWED_INTERVALS
 
 JAKARTA_TIMEZONE = timezone(timedelta(hours=7))
 
@@ -33,10 +31,7 @@ def format_gold_price(price: float, updated_at: str) -> str:
 def format_help_message() -> str:
     """Generate the Telegram bot help message."""
 
-    intervals = "\n".join(
-        f"• /interval {minutes}"
-        for minutes in ALLOWED_INTERVALS
-    )
+    intervals = "\n".join(f"• /interval {minutes}" for minutes in ALLOWED_INTERVALS)
 
     return (
         "🟡 AGRA GOLD TRACKER — HELP\n\n"

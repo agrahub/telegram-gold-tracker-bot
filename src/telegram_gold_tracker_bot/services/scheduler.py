@@ -1,6 +1,7 @@
-from datetime import datetime, timezone, timedelta
-from services.notifications import send_gold_update
-from storage.users import get_all_users, update_user
+from datetime import UTC, datetime, timedelta
+
+from ..storage.users import get_all_users, update_user
+from .notifications import send_gold_update
 
 
 def is_notification_due(user: dict, now: datetime | None = None) -> bool:
@@ -15,13 +16,11 @@ def is_notification_due(user: dict, now: datetime | None = None) -> bool:
         return True
 
     if now is None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
     last_sent = datetime.fromisoformat(last_sent_at)
 
-    interval = timedelta(
-        minutes=user.get("interval_minutes", 15)
-    )
+    interval = timedelta(minutes=user.get("interval_minutes", 15))
 
     return now >= last_sent + interval
 
@@ -35,7 +34,7 @@ async def process_notifications(env) -> dict:
     skipped = 0
     failed = 0
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     for user in users:
         if not is_notification_due(user, now):
@@ -55,11 +54,9 @@ async def process_notifications(env) -> dict:
 
             sent += 1
 
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             failed += 1
-            print(
-                f"Notification failed for chat {chat_id}: {error}"
-            )
+            print(f"Notification failed for chat {chat_id}: {error}")
 
     return {
         "total_users": len(users),

@@ -1,8 +1,6 @@
-
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .kv import get_json, put_json
-
 
 DEFAULT_INTERVAL_MINUTES = 15
 ALLOWED_INTERVALS = [5, 10, 15, 30, 60]
@@ -31,7 +29,7 @@ async def register_user(kv, chat_id: int | str) -> tuple[dict, bool]:
     if existing_user is not None:
         return existing_user, False
 
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
 
     user = {
         "chat_id": chat_id,
@@ -102,9 +100,7 @@ async def set_user_interval(
     """Update a user's notification interval."""
 
     if not is_valid_interval(minutes):
-        raise ValueError(
-            f"Invalid interval. Allowed values: {ALLOWED_INTERVALS}"
-        )
+        raise ValueError(f"Invalid interval. Allowed values: {ALLOWED_INTERVALS}")
 
     return await update_user(
         kv,

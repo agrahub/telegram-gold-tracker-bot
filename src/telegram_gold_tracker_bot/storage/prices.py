@@ -1,7 +1,5 @@
-
 import json
-from datetime import datetime, timezone, timedelta
-
+from datetime import UTC, datetime, timedelta
 
 LATEST_PRICE_KEY = "gold:latest"
 PRICE_HISTORY_KEY = "gold:history"
@@ -37,7 +35,7 @@ async def save_price_observation(kv, gold_data: dict) -> dict:
     a rolling 60-minute price history.
     """
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     observation = {
         "data": gold_data,
@@ -60,7 +58,8 @@ async def save_price_observation(kv, gold_data: dict) -> dict:
     cutoff = now - timedelta(minutes=HISTORY_WINDOW_MINUTES)
 
     history = [
-        item for item in history
+        item
+        for item in history
         if datetime.fromisoformat(item["collected_at"]) >= cutoff
     ]
 

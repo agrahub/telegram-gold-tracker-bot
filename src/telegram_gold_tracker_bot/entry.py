@@ -1,26 +1,26 @@
+from datetime import UTC
 from urllib.parse import urlparse
 
-from workers import WorkerEntrypoint, Response
+from workers import Response, WorkerEntrypoint
 
-from storage.prices import get_latest_price, get_price_history
-from storage.users import (
+from .services.notifications import (
+    send_gold_update,
+    send_welcome_message,
+)
+from .services.price_collector import collect_gold_price
+from .services.scheduler import process_notifications
+from .services.telegram import send_message
+from .storage.prices import get_latest_price, get_price_history
+from .storage.users import (
+    ALLOWED_INTERVALS,
     get_all_users,
     register_user,
     set_user_interval,
     update_user,
-    ALLOWED_INTERVALS
 )
-from services.notifications import (
-    send_gold_update,
-    send_welcome_message,
-)
-from services.price_collector import collect_gold_price
-from services.scheduler import process_notifications
-from services.telegram import send_message
 
 
 class Default(WorkerEntrypoint):
-
     async def fetch(self, request):
         path = urlparse(request.url).path
 
@@ -62,9 +62,7 @@ class Default(WorkerEntrypoint):
                             "Your gold tracking preferences are saved.",
                         )
 
-                    observation = await get_latest_price(
-                        self.env.GOLD_TRACKER_KV
-                    )
+                    observation = await get_latest_price(self.env.GOLD_TRACKER_KV)
 
                     if observation is not None:
                         gold_result = await send_gold_update(
@@ -87,13 +85,15 @@ class Default(WorkerEntrypoint):
                         gold_price_sent = False
                         price_per_gram = None
 
-                    return Response.json({
-                        "status": "success",
-                        "user_registered": is_new_user,
-                        "monitoring_enabled": True,
-                        "gold_price_sent": gold_price_sent,
-                        "price_per_gram": price_per_gram,
-                    })
+                    return Response.from_json(
+                        {
+                            "status": "success",
+                            "user_registered": is_new_user,
+                            "monitoring_enabled": True,
+                            "gold_price_sent": gold_price_sent,
+                            "price_per_gram": price_per_gram,
+                        }
+                    )
 
                 elif text == "/stop":
                     user = await register_user(
@@ -114,26 +114,30 @@ class Default(WorkerEntrypoint):
                         "You can restart them anytime with /start.",
                     )
 
-                    return Response.json({
-                        "status": "success",
-                        "monitoring_enabled": False,
-                    })
+                    return Response.from_json(
+                        {
+                            "status": "success",
+                            "monitoring_enabled": False,
+                        }
+                    )
 
                 elif text.startswith("/interval"):
                     parts = text.split()
 
-                    allowed_intervals = ", ".join(str(interval) for interval in ALLOWED_INTERVALS)
+                    allowed_intervals = ", ".join(
+                        str(interval) for interval in ALLOWED_INTERVALS
+                    )
 
                     if len(parts) != 2 or not parts[1].isdigit():
                         await send_message(
                             self.env.TELEGRAM_BOT_TOKEN,
                             chat_id,
                             "Please choose a valid interval:\n\n"
-                            "{allowed_intervals} minutes.\n\n"
+                            f"{allowed_intervals} minutes.\n\n"
                             "Example: /interval 15",
                         )
 
-                        return Response.json({"status": "invalid_interval"})
+                        return Response.from_json({"status": "invalid_interval"})
 
                     minutes = int(parts[1])
 
@@ -152,14 +156,15 @@ class Default(WorkerEntrypoint):
                         await send_message(
                             self.env.TELEGRAM_BOT_TOKEN,
                             chat_id,
-                            f"⏱ Your notification interval is now "
-                            f"{minutes} minutes.",
+                            f"⏱ Your notification interval is now {minutes} minutes.",
                         )
 
-                        return Response.json({
-                            "status": "success",
-                            "interval_minutes": user["interval_minutes"],
-                        })
+                        return Response.from_json(
+                            {
+                                "status": "success",
+                                "interval_minutes": user["interval_minutes"],
+                            }
+                        )
 
                     except ValueError:
                         chosen_interval = parts[1] if len(parts) > 1 else "unknown"
@@ -172,93 +177,112 @@ class Default(WorkerEntrypoint):
                             f"{allowed_intervals} minutes.",
                         )
 
-                        return Response.json({
-                            "status": "invalid_interval",
-                            "requested_interval": chosen_interval,
-                        })
+                        return Response.from_json(
+                            {
+                                "status": "invalid_interval",
+                                "requested_interval": chosen_interval,
+                            }
+                        )
 
-                return Response.json({
-                    "status": "ignored",
-                    "message": "No supported command received.",
-                })
+                return Response.from_json(
+                    {
+                        "status": "ignored",
+                        "message": "No supported command received.",
+                    }
+                )
 
-            except Exception as error:
-                return Response.json({
-                    "status": "error",
-                    "message": str(error),
-                }, status=500)
+            except Exception as error:  # noqa: BLE001
+                return Response.from_json(
+                    {
+                        "status": "error",
+                        "message": str(error),
+                    },
+                    status=500,
+                )
 
         # Gold API test endpoint
         if path == "/gold-price":
-            from services.gold import fetch_gold_price
+            from .services.gold import fetch_gold_price
 
             try:
-                data = await fetch_gold_price(
-                    self.env.GOLDAPI_API_KEY
-                )
+                data = await fetch_gold_price(self.env.GOLDAPI_API_KEY)
 
-                return Response.json({
-                    "symbol": data["symbol"],
-                    "currency": data["currency"],
-                    "karat": data["karat"],
-                    "price_per_gram": data["gram"],
-                    "price_per_ounce": data["price"],
-                    "updated_at": data["updatedAt"],
-                })
-            except Exception as error:
-                return Response.json({
-                    "error": str(error),
-                }, status=502)
+                return Response.from_json(
+                    {
+                        "symbol": data["symbol"],
+                        "currency": data["currency"],
+                        "karat": data["karat"],
+                        "price_per_gram": data["gram"],
+                        "price_per_ounce": data["price"],
+                        "updated_at": data["updatedAt"],
+                    }
+                )
+            except Exception as error:  # noqa: BLE001
+                return Response.from_json(
+                    {
+                        "error": str(error),
+                    },
+                    status=502,
+                )
 
         # Latest cached gold price from KV
         if path == "/latest-price":
             try:
-                observation = await get_latest_price(
-                    self.env.GOLD_TRACKER_KV
-                )
+                observation = await get_latest_price(self.env.GOLD_TRACKER_KV)
 
                 if observation is None:
-                    return Response.json({
-                        "status": "empty",
-                        "message": "No gold price has been collected yet.",
-                    }, status=404)
+                    return Response.from_json(
+                        {
+                            "status": "empty",
+                            "message": "No gold price has been collected yet.",
+                        },
+                        status=404,
+                    )
 
                 data = observation["data"]
 
-                return Response.json({
-                    "status": "success",
-                    "symbol": data["symbol"],
-                    "currency": data["currency"],
-                    "karat": data["karat"],
-                    "price_per_gram": data["gram"],
-                    "updated_at": data["updatedAt"],
-                    "collected_at": observation["collected_at"],
-                })
+                return Response.from_json(
+                    {
+                        "status": "success",
+                        "symbol": data["symbol"],
+                        "currency": data["currency"],
+                        "karat": data["karat"],
+                        "price_per_gram": data["gram"],
+                        "updated_at": data["updatedAt"],
+                        "collected_at": observation["collected_at"],
+                    }
+                )
 
-            except Exception as error:
-                return Response.json({
-                    "status": "error",
-                    "message": str(error),
-                }, status=500)
+            except Exception as error:  # noqa: BLE001
+                return Response.from_json(
+                    {
+                        "status": "error",
+                        "message": str(error),
+                    },
+                    status=500,
+                )
 
         # Cached gold price history from KV
         if path == "/price-history":
             try:
-                history = await get_price_history(
-                    self.env.GOLD_TRACKER_KV
+                history = await get_price_history(self.env.GOLD_TRACKER_KV)
+
+                return Response.from_json(
+                    {
+                        "status": "success",
+                        "count": len(history),
+                        "history": history,
+                    }
                 )
 
-                return Response.json({
-                    "status": "success",
-                    "count": len(history),
-                    "history": history,
-                })
-
-            except Exception as error:
-                return Response.json({
-                    "status": "error",
-                    "message": str(error),
-                }, status=500)
+            except Exception as error:  # noqa: BLE001
+                return Response.from_json(
+                    {
+                        "status": "error",
+                        "message": str(error),
+                    },
+                    status=500,
+                )
 
         # Existing manual Telegram price test
         if path == "/telegram-price":
@@ -271,15 +295,20 @@ class Default(WorkerEntrypoint):
                     self.env.TELEGRAM_CHAT_ID,
                 )
 
-                return Response.json({
-                    "status": "Gold price sent successfully!",
-                    "price_per_gram": result["price_per_gram"],
-                    "updated_at": result["updated_at"],
-                })
-            except Exception as error:
-                return Response.json({
-                    "error": str(error),
-                }, status=502)
+                return Response.from_json(
+                    {
+                        "status": "Gold price sent successfully!",
+                        "price_per_gram": result["price_per_gram"],
+                        "updated_at": result["updated_at"],
+                    }
+                )
+            except Exception as error:  # noqa: BLE001
+                return Response.from_json(
+                    {
+                        "error": str(error),
+                    },
+                    status=502,
+                )
 
         # KV connectivity test
         if path == "/kv-test":
@@ -292,40 +321,51 @@ class Default(WorkerEntrypoint):
                 stored_value = await kv.get(test_key)
                 await kv.delete(test_key)
 
-                return Response.json({
-                    "write": "success",
-                    "read": "success" if stored_value == test_value else "failed",
-                    "delete": "success",
-                    "stored_value": stored_value,
-                })
+                return Response.from_json(
+                    {
+                        "write": "success",
+                        "read": "success" if stored_value == test_value else "failed",
+                        "delete": "success",
+                        "stored_value": stored_value,
+                    }
+                )
 
-            except Exception as error:
-                return Response.json({
-                    "status": "error",
-                    "message": str(error),
-                }, status=500)
+            except Exception as error:  # noqa: BLE001
+                return Response.from_json(
+                    {
+                        "status": "error",
+                        "message": str(error),
+                    },
+                    status=500,
+                )
 
         if path == "/notifications-test":
             try:
                 result = await process_notifications(self.env)
 
-                return Response.json({
-                    "status": "success",
-                    **result,
-                })
+                return Response.from_json(
+                    {
+                        "status": "success",
+                        **result,
+                    }
+                )
 
-            except Exception as error:
-                return Response.json({
-                    "status": "error",
-                    "message": str(error),
-                }, status=500)
+            except Exception as error:  # noqa: BLE001
+                return Response.from_json(
+                    {
+                        "status": "error",
+                        "message": str(error),
+                    },
+                    status=500,
+                )
 
         # Scheduler test
         if path == "/scheduler-test":
-            from datetime import datetime, timezone
-            from services.scheduler import is_notification_due
+            from datetime import datetime
 
-            now = datetime.now(timezone.utc)
+            from .services.scheduler import is_notification_due
+
+            now = datetime.now(UTC)
 
             test_users = {
                 "monitoring_disabled": {
@@ -350,29 +390,34 @@ class Default(WorkerEntrypoint):
                 for name, user in test_users.items()
             }
 
-            return Response.json({
-                "status": "success",
-                "results": results,
-            })
+            return Response.from_json(
+                {
+                    "status": "success",
+                    "results": results,
+                }
+            )
 
         # Users list test
         if path == "/users-test":
             try:
-                users = await get_all_users(
-                    self.env.GOLD_TRACKER_KV
+                users = await get_all_users(self.env.GOLD_TRACKER_KV)
+
+                return Response.from_json(
+                    {
+                        "status": "success",
+                        "count": len(users),
+                        "users": users,
+                    }
                 )
 
-                return Response.json({
-                    "status": "success",
-                    "count": len(users),
-                    "users": users,
-                })
-
-            except Exception as error:
-                return Response.json({
-                    "status": "error",
-                    "message": str(error),
-                }, status=500)
+            except Exception as error:  # noqa: BLE001
+                return Response.from_json(
+                    {
+                        "status": "error",
+                        "message": str(error),
+                    },
+                    status=500,
+                )
 
         return Response("Gold Tracker Bot is running!")
 
