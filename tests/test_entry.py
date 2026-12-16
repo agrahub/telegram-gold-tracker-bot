@@ -890,3 +890,29 @@ async def test_kv_test_writes_reads_and_deletes_value(
         "delete": "success",
         "stored_value": "Gold Tracker KV is working!",
     }
+
+
+@pytest.mark.asyncio
+async def test_version_endpoint_returns_deployment_metadata(mock_workers) -> None:
+    from telegram_gold_tracker_bot import entry
+
+    worker = create_worker(entry)
+    worker.env = SimpleNamespace(
+        RELEASE_VERSION="v0.1.2",
+        GIT_COMMIT_SHA="abc123def456",
+    )
+
+    request = SimpleNamespace(
+        url="https://example.com/version",
+        method="GET",
+    )
+
+    response = await worker.fetch(request)
+
+    assert response.status == 200
+    assert response.body == {
+        "status": "success",
+        "version": "v0.1.2",
+        "commit": "abc123def456",
+        "environment": "production",
+    }

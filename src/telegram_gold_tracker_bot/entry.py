@@ -419,6 +419,17 @@ class Default(WorkerEntrypoint):
                     status=500,
                 )
 
+        # Deployment version and commit information
+        if path == "/version":
+            return Response.from_json(
+                {
+                    "status": "success",
+                    "version": self.env.RELEASE_VERSION,
+                    "commit": self.env.GIT_COMMIT_SHA,
+                    "environment": "production",
+                }
+            )
+
         return Response("Gold Tracker Bot is running!")
 
     async def scheduled(self, controller, env, ctx):

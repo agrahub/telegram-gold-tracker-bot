@@ -20,4 +20,8 @@
       "invocation_logs": true
     }
   },
+  "vars": {
+    "RELEASE_VERSION": "development",
+    "GIT_COMMIT_SHA": "local"
+  }
 }
