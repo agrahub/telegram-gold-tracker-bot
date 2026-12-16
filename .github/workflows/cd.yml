@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      WORKER_URL: ${{ vars.WORKER_URL }}
 
     steps:
       - name: Checkout release tag (SHA-256 repository)
@@ -62,3 +64,27 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: uv run pywrangler deploy --strict
+
+      - name: Verify production health
+        run: |
+          if [[ -z "$WORKER_URL" ]]; then
+            echo "WORKER_URL repository variable is missing."
+            exit 1
+          fi
+
+          for attempt in {1..10}; do
+            echo "Health check attempt ${attempt}/10..."
+
+            response="$(curl --silent --show-error --fail "$WORKER_URL" 2>&1)" || response=""
+
+            if [[ "$response" == "Gold Tracker Bot is running!" ]]; then
+              echo "Production health check passed."
+              exit 0
+            fi
+
+            echo "Worker is not healthy yet. Retrying in 5 seconds..."
+            sleep 5
+          done
+
+          echo "Production health check failed after 10 attempts."
+          exit 1
